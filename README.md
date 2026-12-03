@@ -6,9 +6,8 @@
 
 - **Title:** *From $2^{54.37}$ Free-Base Cheon to 5,951-Query Jacobi-Quartic Maurer–Wolf: Concrete Auxiliary-Input Cryptanalysis, Spectral Structure, and Cycle-Free GLV-Rho on `secp256k1`*
 - **Author:** Cassandra A. Heart (Quilibrium, Inc.)
-- **Report:** [paper1_reviewers_notes.pdf](paper1_reviewers_notes.pdf) (5 pages, compiled from [tex/paper1_reviewers_notes.tex](tex/paper1_reviewers_notes.tex))
-
-*(Note: The original third-party manuscript is not mirrored in this repository; only our independent referee notes, LaTeX source, and verification code are published here.)*
+- **Manuscript:** [paper1.pdf](paper1.pdf) (19 pages, as publicly shared by the author on X/Twitter)
+- **Referee Report:** [paper1_reviewers_notes.pdf](paper1_reviewers_notes.pdf) (5 pages, compiled from [tex/paper1_reviewers_notes.tex](tex/paper1_reviewers_notes.tex))
 
 ---
 
@@ -34,6 +33,7 @@
 ```text
 .
 ├── README.md
+├── paper1.pdf                                  # Reviewed manuscript (Cassandra A. Heart)
 ├── paper1_reviewers_notes.pdf                  # Typeset 5-page referee report
 ├── tex/
 │   └── paper1_reviewers_notes.tex              # LaTeX source for the report
