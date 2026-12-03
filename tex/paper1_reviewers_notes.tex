@@ -1,0 +1,342 @@
+\documentclass[10pt,letterpaper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=0.72in,top=0.72in,bottom=0.68in,headheight=19pt]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{colortbl}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{microtype}
+\usepackage[hidelinks,
+  pdftitle={Referee Report and Computational Audit: paper1.pdf},
+  pdfauthor={Independent Technical Reviewer},
+  pdfsubject={Cryptanalysis of secp256k1: Cheon, Maurer-Wolf, DFT, GLV-Rho}
+]{hyperref}
+
+% Palette: restrained academic slate + accent colors
+\definecolor{Navy}{HTML}{1B365D}
+\definecolor{Slate}{HTML}{4A5568}
+\definecolor{LightBg}{HTML}{F7F9FC}
+\definecolor{BorderGray}{HTML}{CBD5E0}
+\definecolor{MajorRed}{HTML}{B91C1C}
+\definecolor{MajorBg}{HTML}{FEF2F2}
+\definecolor{ModAmber}{HTML}{B45309}
+\definecolor{ModBg}{HTML}{FFFBEB}
+\definecolor{PassGreen}{HTML}{15803D}
+\definecolor{PassBg}{HTML}{F0FDF4}
+\definecolor{InfoBlue}{HTML}{1D4ED8}
+\definecolor{RowAlt}{HTML}{F8FAFC}
+
+% Section formatting
+\titleformat{\section}
+  {\large\bfseries\color{Navy}}
+  {\thesection.}{0.5em}{}
+  [\vspace{-0.35em}\textcolor{BorderGray}{\rule{\linewidth}{0.6pt}}]
+\titlespacing*{\section}{0pt}{9pt}{4pt}
+
+\titleformat{\subsection}
+  {\normalsize\bfseries\color{Navy}}
+  {\thesubsection}{0.5em}{}
+\titlespacing*{\subsection}{0pt}{10pt}{4pt}
+
+% Header & Footer
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize\color{Slate}\textit{Referee Report \& Computational Audit — secp256k1 Auxiliary-Input Cryptanalysis}}
+\fancyhead[R]{\footnotesize\color{Slate}\texttt{paper1.pdf}}
+\fancyfoot[C]{\footnotesize\color{Slate}Page \thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{BorderGray}\leaders\hrule height \headrulewidth\hfill}}
+\fancypagestyle{plain}{%
+  \fancyhf{}%
+  \fancyfoot[C]{\footnotesize\color{Slate}Page \thepage}%
+  \renewcommand{\headrulewidth}{0pt}%
+}
+
+% Compact lists
+\setlist[itemize]{leftmargin=1.4em,itemsep=2pt,topsep=2.5pt,parsep=0.5pt}
+\setlist[enumerate]{leftmargin=1.6em,itemsep=2pt,topsep=2.5pt,parsep=0.5pt}
+
+% Severity badges
+\newcommand{\badge}[3]{%
+  \colorbox{#1}{\textcolor{#2}{\textsf{\textbf{\scriptsize\,#3\,}}}}%
+}
+\newcommand{\majorbadge}{\badge{MajorBg}{MajorRed}{MAJOR}}
+\newcommand{\modbadge}{\badge{ModBg}{ModAmber}{MODERATE}}
+\newcommand{\minorbadge}{\badge{LightBg}{Slate}{MINOR}}
+\newcommand{\passbadge}{\badge{PassBg}{PassGreen}{VERIFIED}}
+
+% Left-bar callout box (pure LaTeX, no tcolorbox needed)
+\newenvironment{callout}[2][Navy]{%
+  \par\vspace{4pt}\noindent%
+  \begin{tabular}{!{\color{#1}\vrule width 2.5pt}p{\dimexpr\linewidth-16pt\relax}}%
+  \rowcolor{#2}%
+}{%
+  \end{tabular}\par\vspace{4pt}%
+}
+
+% Issue heading helper (kept together with following paragraph)
+\newcommand{\issueheader}[4]{%
+  \par\vspace{7pt}\noindent%
+  \begin{minipage}{\linewidth}%
+  #1\;\textbf{\color{Navy}#2}\\[1.5pt]%
+  {\footnotesize\color{Slate}\textbf{Location:} #3 \;\textbar\; \textbf{Impact:} #4}%
+  \end{minipage}\par\nopagebreak\vspace{3pt}\nopagebreak%
+}
+
+\setlength{\parskip}{2.2pt}
+\setlength{\parindent}{0pt}
+
+\begin{document}
+
+% ======================== TITLE BANNER ========================
+\thispagestyle{plain}
+\noindent\colorbox{LightBg}{%
+  \parbox{\dimexpr\linewidth-2\fboxsep\relax}{%
+    \vspace{6pt}%
+    \hspace{4pt}{\Large\bfseries\color{Navy} Referee Report \& Independent Computational Audit}\\[4pt]
+    \hspace{4pt}{\normalsize\color{Slate}\textbf{Manuscript:} \textit{From $2^{54.37}$ Free-Base Cheon to 5,951-Query Jacobi-Quartic Maurer--Wolf: Concrete Auxiliary-Input Cryptanalysis, Spectral Structure, and Cycle-Free GLV-Rho on \texttt{secp256k1}}}\\[2pt]
+    \hspace{4pt}{\small\color{Slate}\textbf{Author:} Cassandra A.\ Heart (Quilibrium, Inc.) \quad\textbar\quad \textbf{Length:} 19 pages (incl.\ Appendices A--C) \quad\textbar\quad \textbf{Audit Date:} December 2, 2026}\\[6pt]
+    \hspace{4pt}\badge{ModBg}{ModAmber}{RECOMMENDATION: ACCEPT WITH MINOR-TO-MODERATE REVISIONS}%
+    \vspace{6pt}%
+  }%
+}
+
+\vspace{6pt}
+
+% ======================== EXECUTIVE SUMMARY ========================
+\begin{callout}[Navy]{LightBg}
+  \textbf{\color{Navy}Executive Assessment.}
+  This manuscript presents a substantial, technically serious computational and algebraic cryptanalysis of \texttt{secp256k1} across both unassisted ECDLP and Square-Diffie--Hellman (SqDH) / auxiliary-input oracle regimes. Independent pure-Python verification confirms that \textbf{every concrete 256-bit parameter, factorization, birational isomorphism, Jacobi-quartic identity, and live benchmark witness reported in the paper is bit-exact}. The $0\mathbf{M}+8\mathbf{S}$ extended Jacobi-quartic doubling identity via curve-equation substitution, the PARI/GP-certified 34.965-bit smooth Weber-8 CM curve, the free addition-chain $K$-base strategy, the pure-32-bit Comba \texttt{mulhi} Metal GPU engine, and the Vieta collinearity third-moment phenomenon are strong, publishable contributions.
+
+  \vspace{3pt}
+  However, a line-by-line proof and algorithm audit identified \textbf{three major issues} (a mathematically false statement in Theorem~2(i), a flawed proof step and inverted finite-curve scaling factor $\sqrt{p/n}$ vs.\ $\sqrt{n/p}$ in Theorem~4, and a stateful trail-merging bug in Algorithm~3) alongside \textbf{four moderate discrepancies / omissions} (Proposition~1 arithmetic mismatches, Theorem~1(3) base-count conflation and unexplained 1-point Cheon floor, Theorem~5(2)'s overstatement about $\Phi_2(x,0)$, and two brilliant but undocumented Maurer--Wolf techniques), plus experimental luck-factor and editorial items. All issues are cleanly repairable without weakening the paper's core empirical achievements.
+\end{callout}
+
+% ======================== SECTION 1 ========================
+\section{Independent Computational Verification Summary}
+
+All explicit numerical values, factorizations, curve parameters, birational maps, algebraic formulas, and live cryptographic witnesses in the manuscript were independently re-implemented and checked from scratch in Python. Every concrete parameter passed bit-exact (Table~1).
+
+\begin{center}
+\vspace{2pt}
+\scriptsize
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\linewidth}{@{}p{0.32\linewidth} X c@{}}
+\toprule
+\textbf{Manuscript Claim / Artifact} & \textbf{Independent Verification Performed} & \textbf{Status} \\
+\midrule
+Factorizations of $n{-}1$, $n{+}1$ ($q_{211}$), $\Phi_3(n)$ ($q_{472}$); $g{=}7$; $k_{\mathrm{emb}}{=}(n{-}1)/6$ (\S1, \S2, \S6.2) &
+Exact product checks, strong primality tests on all prime factors, bit lengths to 4 decimals, exact multiplicative orders $\operatorname{ord}_n(7){=}n{-}1$ and $\operatorname{ord}_n(p){=}(n{-}1)/6$. &
+\passbadge \\
+\rowcolor{RowAlt}
+Benchmark key \& Table~2 Cheon CRT residues ($x_S, x_{q_{57}}, x_{q_{67}}, x_{148}$, $k^{q_{108}}$) &
+Verified $k = \text{SHA-256}(\text{"secp256k1-live-q57-cheon-2026"}) \bmod n = \texttt{0x7776a546...e20e6dda}$; all subgroup logs and CRT exponent $k^{q_{108}} \equiv 7^{q_{108} x_{148}} \pmod n$ match bit-exact. &
+\passbadge \\
+Theorem~1(2) sequential-scheduling formula Eq.~(3) &
+Numerically summed Eq.~(3) for $\beta \in [0.005, 0.5]$; matches $\sqrt{\pi/2} + \beta/2 + 0.0522\,\beta^2$ to 8+ significant digits. &
+\passbadge \\
+\rowcolor{RowAlt}
+Appendix~B Weber-8 CM curve ($-D = -525{,}027{,}343$) \& 4-way birational maps &
+Verified $4n = t^2 + Dv^2$, Hasse bound, all 13 prime factors of $M = d_1 \cdot 2384$, $E_W \leftrightarrow E_M \leftrightarrow E_{\mathrm{ed}} \leftrightarrow E_J$ maps, and linear independence of $G_1^M$ (ord~$d_1$) and $G_2^M$ (ord~$2384$) over $\mathbb{Z}_{d_1} \times \mathbb{Z}_{2384}$. &
+\passbadge \\
+Live Maurer--Wolf witness \& all 9 stages of Table~3 &
+Computed $Q_k^M = [u_{\mathrm{crt}}]G_1^M + [v_{\mathrm{crt}}]G_2^M$ directly on $E_M(\mathbb{F}_n)$: $u(Q_k^M) = k$ bit-exact; all $(u_s, v_s)$, $\prod M_s = d_1$, SqDH sum ($5{,}951$), and baby-op sum ($530{,}947{,}036$) match. &
+\passbadge \\
+\rowcolor{RowAlt}
+3-SqDH map $E_M \to E_J$, Eq.~(6) $0\mathbf{M}+8\mathbf{S}$ doubling, projective BSGS $x_J(C-A_a)$ &
+Tested algebraically and numerically across multiple points on $E_J(\mathbb{F}_n)$; curve identity $T^2 = \frac{2}{a_J}(B-U-V)$, doubling outputs, and $x_J(C-A_a)$ match affine $E_M$ group law identically. &
+\passbadge \\
+Theorem~5 $\mathbb{F}_{p^3}/\mathbb{F}_{p^6}$ obstruction \& Frobenius conductor $v$ &
+Verified $\left(\frac{-3}{p}\right) = +1$, $\left(\frac{3}{p}\right) = -1$, $v_2(\#E(\mathbb{F}_{p^3})) = 2$ ($4 \parallel \#E(\mathbb{F}_{p^3})$), $v_2(\#E(\mathbb{F}_{p^6})) = 4$, $2 \nmid v$, and $3 \mid v$ (3 rational descending 3-isogenies to $j = -12{,}288{,}000$). &
+\passbadge \\
+\rowcolor{RowAlt}
+Table~5 algebraic degree \& Pad\'e audit on $(p, n) = (349, 313)$ &
+Recomputed exact Lagrange interpolants over $\mathbb{F}_{349}$: only $d \equiv 2 \pmod 3$ nonzero (51 terms), $\deg \tilde{S} = 50$ (SqDH) / $51$ (InvDH), minimal reduced Pad\'e degree $= 26 = m/2$ (rank 52/52 at $D{=}25$, nullity 2 at $D{=}26$). &
+\passbadge \\
+\bottomrule
+\end{tabularx}
+\par\vspace{3pt}{\footnotesize\color{Slate}\textbf{Table 1:} Summary of independent computational verification across \texttt{paper1.pdf}.}
+\end{center}
+\clearpage
+
+% ======================== SECTION 2 ========================
+\section{Major Issues Requiring Revision (Proofs \& Pseudocode)}
+
+\issueheader{\majorbadge}{M1. Theorem 2(i) Statement Is Mathematically False (and Contradicted by Its Own Proof)}{Abstract (p.~1), Theorem~2(i) (p.~7), Proof of Theorem~2 (p.~15)}{False theorem statement in abstract and main text}
+
+\textbf{Issue.} Both the Abstract and Theorem~2(i) assert that because \texttt{secp256k1}'s group order satisfies $n \equiv 1 \pmod{64}$, for every fundamental discriminant $-D < 0$ with $D \equiv 7 \pmod 8$ splitting $4n = t^2 + Dv^2$, \emph{``both candidate CM curve orders $M_\pm = n + 1 \pm t$ are guaranteed to satisfy $16 \mid M_\pm$.''}
+
+This claim is \textbf{mathematically impossible}. Since $n \equiv 1 \pmod{64}$,
+\[
+  M_+ + M_- = 2(n + 1) \equiv 4 \pmod{128}.
+\]
+Consequently, $M_+$ and $M_-$ cannot even both be divisible by $8$, let alone $16$. From $t = 2t_0 \equiv \pm 2 \pmod{16}$ and $n + 1 \equiv 2 \pmod{64}$, \textbf{exactly one} of $\{M_+, M_-\}$ satisfies $16 \mid M$, while its quadratic twist \textbf{always} satisfies $4 \parallel M$ (i.e., $M \equiv 4 \pmod{16}$). Direct check on the paper's own crown-jewel curve ($-D = -525{,}027{,}343$) confirms $2^8 \mid M_-$, whereas $M_+ \equiv 4 \pmod{16}$ ($v_2(M_+) = 2$). Notably, the proof on p.~15 quietly contradicts the theorem statement mid-sentence (\emph{``whichever sign aligns yields $M_\pm \equiv 0 \pmod{16}$ (and in fact one of $M_+, M_-$ is divisible by 16)''}).
+
+\textbf{Required Fix.} Revise the Abstract and Theorem~2(i) to state that \emph{exactly one} of the two quadratic-twist candidate orders $M_\pm = n + 1 \pm t$ is guaranteed to satisfy $16 \mid M$ (while its twist satisfies $4 \parallel M$). \textit{(Remark: Theorem~2(ii) on the Edwards completeness obstruction is completely valid, and in fact already holds under the weaker condition $E_{\mathrm{aux}}[2] \subset E_{\mathrm{aux}}(\mathbb{F}_n)$ whenever a twisted Edwards model exists.)}
+
+% ---- M2 ----
+\issueheader{\majorbadge}{M2. Theorem 4: Flawed Multiplicity Argument, Inverted Finite-Curve Factor ($\sqrt{p/n}$ vs.\ $\sqrt{n/p}$), and Omitted Off-Diagonal Bound}{Theorem~4 \& Eq.~(7) (p.~10), Proof of Theorem~4 (p.~16)}{Wrong finite-$p,n$ correction factor and incomplete formal proof}
+
+\textbf{Issue 1 (Inverted scaling factor).} In the Proof of Theorem~4 (p.~16), the author writes:
+\begin{quote}\vspace{-3pt}\itshape\small
+``Because each slope $m \in \mathbb{F}_p$ occurs for $n + O(1)$ collinear triples (as $P_1$ varies over $E(\mathbb{F}_p)$, the line of slope $m$ through $P_1$ uniquely determines $\{P_2, P_3\}$), summing $e^{2\pi i(x_1+x_2+x_3)/p}$ yields $n \sum_{m=0}^{p-1} e^{2\pi i m^2/p} + O(n) = n G(p) + O(n)$.''
+\end{quote}\vspace{-3pt}
+This reasoning contains a subtle error: a line of slope $m$ through $P_1 \in E(\mathbb{F}_p)$ determines $\{P_2, P_3\}$ over $\overline{\mathbb{F}}_p$, \textbf{not} over $\mathbb{F}_p$. After factoring out $(x - x_1)$ from $x^3 - m^2 x^2 - 2mcx + (b - c^2) = 0$, the residual quadratic splits over $\mathbb{F}_p$ roughly half the time (contributing $2$ ordered triples $(P_1, P_2, P_3)$ and $(P_1, P_3, P_2)$ when it splits, and $0$ otherwise).
+\begin{itemize}
+  \item Direct enumeration of $N(m)$ (ordered collinear triples of slope $m$) on $y^2 = x^3 + 7$ over $p = 3271$ ($n = 3373$) gives $N(0) = 2(n-1) = 6744$ (not $n + O(1)$; for $p \equiv 2 \pmod 3$, $N(0) = 0$), and for $m \ne 0$, $N(m) \in [3360, 3582]$ with $\operatorname{std}(N(m) - n) = 59.05 \approx \sqrt{p}$.
+  \item More fundamentally, the $n^2 + O(n)$ total ordered triples $P_1 + P_2 + P_3 = \mathcal{O}$ are distributed across $p$ slopes, so the \textbf{true mean per slope is $n^2/p$}, not $n$.
+\end{itemize}
+Dividing $(n^2/p)\,G(p)$ by $n^{3/2}$ gives the true finite-curve leading term
+\[
+  \mathbb{E}[Z_r^3] = \frac{n^2}{p} \cdot \frac{G(p)}{n^{3/2}} + O(p^{-1/2}) = \{+1, +i\}\sqrt{\frac{n}{p}} + O(p^{-1/2}),
+\]
+inverting the paper's $G(p)/\sqrt{n} = \{+1,+i\}\sqrt{p/n}$ in Theorem~4(1) and Eq.~(7). Table~\ref{tab:vieta} confirms this decisively across high-trace prime-order $j=0$ curves (cutting RMSE nearly $3\times$, from $0.0660$ to $0.0234$) and \textbf{even on the paper's own headline $p = 500{,}299$ experiment on p.~10}, where empirical $\psi_1$ is $+0.9982i$—matching $\sqrt{n/p}\,i = +0.9987i$ rather than the paper's $+1.0013i$.
+
+\addtocounter{table}{1}
+\begin{table}[htbp]
+\centering
+\footnotesize
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}rrrrrrr@{}}
+\toprule
+\textbf{Prime $p$} & \textbf{Order $n$} & \textbf{Empirical $\mathbb{E}[Z_r^3]/i$} & \textbf{Paper $\sqrt{p/n}$} & \textbf{True $\sqrt{n/p}$} & \textbf{Err (Paper)} & \textbf{Err (True)} \\
+\midrule
+$907$ & $967$ & $1.04256$ & $0.96848$ & $1.03255$ & $+0.07409$ & $+0.01002$ \\
+\rowcolor{RowAlt}
+$967$ & $907$ & $0.93604$ & $1.03255$ & $0.96848$ & $-0.09651$ & $-0.03244$ \\
+$1{,}303$ & $1{,}249$ & $1.00887$ & $1.02139$ & $0.97906$ & $-0.01251$ & $+0.02981$ \\
+\rowcolor{RowAlt}
+$1{,}831$ & $1{,}753$ & $0.96936$ & $1.02201$ & $0.97847$ & $-0.05264$ & $-0.00910$ \\
+$2{,}251$ & $2{,}341$ & $1.04435$ & $0.98059$ & $1.01980$ & $+0.06376$ & $+0.02456$ \\
+\midrule
+\multicolumn{2}{l}{\textbf{RMSE (5 high-trace curves)}} & & \multicolumn{2}{c}{} & \textbf{0.06602} & \textbf{0.02336} \\
+\midrule
+\rowcolor{PassBg}
+$500{,}299$ & $498{,}973$ & $0.9982$ (paper p.~10) & $1.0013$ & $\mathbf{0.9987}$ & $-0.0031$ & $\mathbf{-0.0005}$ \\
+\bottomrule
+\end{tabular}
+\caption{Empirical verification of the inverted finite-curve scaling factor in Theorem~4 ($\psi_1(x) = e^{2\pi i x/p}$, $y^2 = x^3+7$, $p \equiv 3 \pmod 4$).}
+\label{tab:vieta}
+\end{table}
+
+\textbf{Issue 2 (Omitted off-diagonal and slope-error bounds).} Substituting $f(x) = \sum_{a=1}^{p-1} \hat{f}_p(a) e^{2\pi i a x/p}$ into $\sum_{k_1+k_2+k_3 \equiv 0} f(k_1)f(k_2)f(k_3)$ produces a triple sum over $(a_1, a_2, a_3)$. The proof computes only the diagonal $a_1 = a_2 = a_3$ and omits any proof (or heuristic justification via Deligne/Weil bounds on $E \times E$) that off-diagonal terms $(a_1, a_2, a_3)$ and the per-slope fluctuation sum $\sum_m (N(m) - n^2/p) e^{2\pi i a m^2/p}$ contribute $o(n^{3/2})$. \textit{(Additionally, Theorem~4 should explicitly state $f(0) = 0$ at $\mathcal{O}$, whether the $r = 0$ DC bin is excluded, and that $\mathrm{MSB}(x), \mathrm{LSB}(x) \in \{-1, +1\}$ with $+1$ for $x > p/2$ / odd $x$.)}
+
+\textbf{Required Fix.} Replace $\sqrt{p/n}$ with $\sqrt{n/p}$ in Theorem~4(1) and Eq.~(7) (and update the $p=500{,}299$ comparison on p.~10), correct the multiplicity derivation from $n + O(1)$ to mean $n^2/p$ with explicit error-sum discussion, and either prove or explicitly state the square-root cancellation assumption for off-diagonal triples $(a_1, a_2, a_3)$. Note that the asymptotic $O(1)$ Dirichlet $L(3, \chi_{-p})$ theorem and exact $\mathrm{LSB}(2x \bmod p) = \mathrm{MSB}(x)$ sign-flip relation remain completely sound and genuinely insightful.
+
+% ---- M3 ----
+\issueheader{\majorbadge}{M3. Algorithm 3 (Line 6): Stateful Escape Counter \texttt{k\_esc} Breaks 100\% DP Trail Merging}{Algorithm~3 (p.~19), \S6.1 (p.~12)}{Pseudocode contradicts claimed history-independent trail merging}
+
+\textbf{Issue.} Section~6.1 states that Algorithm~3 escapes any short cycle $C$ of length $\le L$ by \emph{``deterministically jumping from $P_{\min} = \arg\min_{P \in C} x(P)$ to preserve 100\% DP trail merging [BLS11].''} However, Line~6 of Algorithm~3 reads:
+\begin{quote}\vspace{-3pt}\small\ttfamily\raggedright
+Reset $\tilde{P}_i \leftarrow P_{\min}$ (with its stored scalars), increment escape offset $k_{\mathrm{esc}}$, set branch $b_i \leftarrow (h(P_{\min}) + k_{\mathrm{esc}}) \bmod r$, and clear $H_i$.
+\end{quote}\vspace{-3pt}
+Here $k_{\mathrm{esc}}$ is neither initialized nor reset, nor scoped to $P_{\min}$:
+\begin{itemize}
+  \item If $k_{\mathrm{esc}}$ persists across a walk's lifetime, two walks entering the same short cycle $C$ after encountering different numbers of earlier unrelated cycles hold \textbf{different} values of $k_{\mathrm{esc}}$, take \textbf{different} exit branches $(h(P_{\min}) + k_{\mathrm{esc}}) \bmod r$, and \textbf{fail to merge}.
+  \item Conversely, if $k_{\mathrm{esc}}$ is reset to $0$ after every escape, then clearing $H_i$ on Line~6 permits an infinite loop whenever $(h(P_{\min}) + 1) \bmod r$ immediately enters another short cycle containing $P_{\min}$.
+\end{itemize}
+
+\textbf{Required Fix.} Make the escape rule history-independent, either by (a) using a purely stateless jump from $P_{\min}$ (e.g., doubling $[2]P_{\min}$ as in [BLS11]), or (b) tracking \texttt{last\_Pmin} alongside $k_{\mathrm{esc}}$ so that $k_{\mathrm{esc}} \leftarrow k_{\mathrm{esc}} + 1$ only if $P_{\min} = \texttt{last\_Pmin}$ (otherwise setting $\texttt{last\_Pmin} \leftarrow P_{\min}$ and $k_{\mathrm{esc}} \leftarrow 1$), and clearing \texttt{last\_Pmin} once the walk takes $L$ cycle-free steps. \textit{(Note: the $1\mathbf{M}+0\mathbf{S}$ canonicalization, $0\mathbf{M}$ Eisenstein scalar updates, and exact short-cycle rates $\frac{1}{6r}$ and $\frac{1}{18r^2}$ in \S6.1 were all independently verified exact.)}
+
+% ======================== SECTION 3 ========================
+\section{Moderate Discrepancies, Proof Gaps \& Missing Derivations}
+
+\issueheader{\modbadge}{m1. Proposition 1 Proof: Two 0.5--0.8 Bit Arithmetic Inconsistencies}{Proposition~1 (p.~3), Table~1 (p.~4), Proof of Proposition~1 (p.~15)}{Internal formula mismatch between proof and reported bit counts}
+
+\begin{enumerate}
+  \item \textbf{Cheon-2 ($n+1$):} The proof on p.~15 states that $q_{211} \approx 2^{210.4832}$ dictates \emph{``$\sqrt{\pi q_{211}/2}$ pair-actions, each requiring $2$ scalar comb multiplications ($2^{107.07}$ single-curve comb mults).''} In fact, $2\sqrt{\pi q_{211}/2} = \sqrt{2\pi q_{211}} = \mathbf{2^{106.5674}}$, not $2^{107.07}$. The quoted $2^{107.07}$ equals $2\sqrt{\pi q_{211}}$ ($K=2$ two-sided walk on $N_{\mathrm{eff}} = q_{211}$, since $\mu_2$ reduces $2q_{211} \to q_{211}$, not $q_{211} \to q_{211}/2$). Moreover, Table~1 compares Free-$K$-Base Cheon-1 ($2^{54.37}$) against $K=2$ Cheon-2 ($2^{107.07}$, $+52.7$ bits); applying Theorem~1's own Free-$K$-Base reduction to Cheon-2's 1,137-call chain yields $2^{106.57}$ ($+52.2$ bits, $5.2\times 10^{15}\times$ worse—conclusion unchanged, comparison cleaner).
+  \item \textbf{Torus $\Phi_3(n)$:} Page~15 writes ``$\ge \sqrt{q_{472}} \approx 2^{236.79}$,'' omitting $\pi$ under the radical: $\sqrt{q_{472}} = 2^{235.97}$, while $\sqrt{\pi q_{472}} = 2^{236.7950}$.
+\end{enumerate}
+
+\issueheader{\modbadge}{m2. Theorem 1(3): Free-Base Count Conflation \& Unexplained 1-Point Cheon Floor}{Theorem~1(3) (pp.~4--5), Table~1 (p.~4), Proof of Theorem~1(3) (p.~15)}{Call count conflated with power count; 14 extra SqDH calls omitted from prose}
+
+\begin{enumerate}
+  \item \textbf{162 SqDH calls $\neq$ 162--163 distinct powers:} Under $M=2S$ polarization ($ab = \frac{1}{4}[(a+b)^2 - (a-b)^2]$), a 4-bit sliding-window chain computing $[k^{q_{108}}]G$ executes $\approx 163$ SqDH calls ($\approx 108$ squarings yielding 1 power/call plus $\approx 28$ multiplications consuming 2 calls/power), yielding \textbf{136--137} distinct powers $[k^{c_i}]G$—not 162--163. Harvesting intermediate powers from \emph{both} chains ($[k^{q_{108}}]G$ and $[k^{S q_{57} q_{67}}]G$) easily yields $>300$ distinct bases modulo $q_{108}$ at zero extra SqDH calls (and $K{=}136$ vs.\ $162$ shifts $2^{54.3679}$ by only $0.0008$ bits to $2^{54.3688}$). The proof should explicitly state which chain(s) supply the bases.
+  \item \textbf{1-point Cheon ($2^{64.9426} \to 2^{64.4715}$ at 201 SqDH):} Neither the divisor $d$ nor the cost derivation is shown. Independent search reveals that $2^{64.9426}$ arises from $d = 24 q_{57} q_{67}$ and $\mathrm{rem} = 8\cdot 149\cdot 631\cdot q_{108}$, cleverly exploiting $4 \mid (n-1)$ so $\mu_6$ quotients one stage and $\mu_2$ the other ($N_1 N_2 = (n-1)/12$, valid because the $y$-coordinate resolves Stage~1's sign bit). Crucially, \textbf{zero-extra-call} addition-chain bases only apply to Stage~2 (dropping $2^{64.9426} \to 2^{64.6806}$ at 187 SqDH). Reaching $2^{64.4715}$ requires \textbf{14 extra pure squarings} in Stage~1 ($187 + 14 = 201$ SqDH for $K_1 = 16$ bases), and operates on \emph{composite} subgroup orders (requiring $\le 4$ small-gcd lifts, slightly beyond Theorem~1(1)'s ``$q$ prime'' hypothesis). Both facts should be spelled out in \S3.1.
+\end{enumerate}
+
+\issueheader{\modbadge}{m3. Theorem 5(2): Overstated Justification via Modular Polynomials $\Phi_2 \dots \Phi_{13}$}{Theorem~5(2) (p.~11), Proof of Theorem~5 (p.~16)}{Misleading rationale for excluding $j = 54000$}
+
+Theorem~5(2) states that \emph{``Auditing $\Phi_2 \dots \Phi_{13}(x, 0) \bmod p$ proves no $j = 54000$ curve is $\mathbb{F}_p$-isogenous to \texttt{secp256k1}.''} In fact, over $\mathbb{Z}$ one has $\Phi_2(X, 0) = (X - 54000)^3$, so $X = 54000$ is \textbf{always} a root of $\Phi_2(X, 0) \bmod p$ for every prime $p$. A root of $\Phi_\ell(X, j) \equiv 0 \pmod p$ certifies only a $\overline{\mathbb{F}}_p$-isogeny (or an $\mathbb{F}_p$-isogeny on a twist). What rules out $j = 54000$ over $\mathbb{F}_p$ is simply $2 \nmid n$ (equivalently, the Frobenius conductor $v$ in $4p = t^2 + 3v^2$ is odd, so $\mathbb{Z}[\pi] \not\subset \mathcal{O}_{-12} = \mathbb{Z}[\sqrt{-3}]$), which already follows directly from Appendix~A's Tate-isogeny argument without auditing modular polynomials. (Conversely, our verification confirms $3 \mid v$, verifying that all three descending 3-isogenies to $j = -12{,}288{,}000$ are indeed $\mathbb{F}_p$-rational.)
+
+\issueheader{\modbadge}{m4. Two Key Maurer--Wolf Innovations Omitted From Text + Stage 6 Anomaly}{\S4.2 (p.~8), Table~3 (p.~9), Algorithm~2 (p.~18)}{Hurts self-containedness and verifiability of headline 5,951-SqDH record}
+
+Two of the paper's sharpest algorithmic optimizations are stated only as black-box cost numbers and deserve a 3--4 line derivation each:
+\begin{itemize}
+  \item \textbf{1-shot implicit Tonelli--Shanks (331 SqDH, Alg.~2 Step~1):} Because $n \equiv 1 \pmod{64}$ ($v_2(n-1) = 6$), standard Tonelli--Shanks requires a multi-step loop. Explaining that $[z^Q]G \in \mu_{64}$ ($Q = (n-1)/64$) is resolved via a 0-SqDH lookup in a precomputed 64-point table $[\zeta_{64}^j]G$, followed by 0-SqDH scaling of $[z^{(Q+1)/2}]G$ by public $\zeta_{64}^{-j/2}$ (reusing the 127-leading-1s chain), immediately clarifies how 331 SqDH is achieved—and cleanly accounts for the $c=3$ control overhead ($10{,}663 - 9{,}670 = 993 = 3 \times 331$ SqDH).
+  \item \textbf{7-SqDH/step Projective Jacobi BSGS (\S4.2, p.~8):} Naive Montgomery batch inversion plus numerator multiplication requires $8$ SqDH/step under $M=2S$. The paper achieves $7$ SqDH/step (confirmed from Table~3: $342 + 7(g-1)$ for $g \in \{2, 6, 14, 20\}$) by observing that $D_a^2 = ZZ_C^2 - 2x_a^2(ZZ_C XX_C) + x_a^4 XX_C^2$ is a \textbf{0-SqDH} linear combination of stage-level constants (with $ZZ_C XX_C = \frac{1}{2a_J}(B-U-V)$ free from the curve equation). Documenting this derivation would significantly strengthen \S4.2.
+  \item \textbf{Unexplained Stage 6 SqDH count in Table~3:} Stage~6 ($r_2{=}16, g{=}1$) costs \textbf{347 SqDH}, whereas Stages~7 ($r_2{=}149, g{=}1$), 4 ($g{=}1$), and 3 ($g{=}1$) each cost \textbf{340 SqDH}. This $+7$ SqDH difference (one extra giant-step equivalent) is not explained. Also, \S4.2 should briefly acknowledge exceptional doubling points ($Z_3 = V - U = 0$ on 2-/4-torsion) in Eq.~(6), especially given the rank-2 $16$-torsion factor in Stage~6.
+\end{itemize}
+
+% ======================== SECTION 4 ========================
+\section{Experimental Methodology, Statistical Reporting \& Scope}
+
+\begin{enumerate}
+  \item \textbf{Single-Key Luck Factor in Table~3 (Record 5,951-SqDH Run).}
+  While the live witness $k_{\mathrm{bench}}$ is transparently derived via SHA-256 (preventing cherry-picking), its particular residues were substantially luckier than average (Table~\ref{tab:luck}):
+  \begin{itemize}
+    \item Stage~8 ($M_8 = 33.53\times 10^9, g = 20$) terminated after $63.53\text{M}$ baby ops—just \textbf{7.6\%} of its $838.3\text{M}$ half-range (vs.\ $419.1\text{M}$ expected). Across all 9 stages, observed baby ops ($2^{28.98}$, 165.62\,s) are \textbf{54.2\%} of the uniform-key expectation ($2^{29.87}$, $\approx 305$\,s).
+    \item Likewise, $k_{\mathrm{bench}}$ lifted at shift $c = 0$ (50\% probability); for a uniform random key, $\mathbb{E}[c] = 1$ rejected QNR shift adds $+331$ SqDH on average ($\approx \mathbf{6{,}282}$ expected SqDH).
+  \end{itemize}
+  Reporting both the exact live benchmark run \emph{and} the analytical uniform-key expectation in Table~1 / Table~3 would make the Pareto frontier statistically calibrated.
+
+  \begin{table}[htbp]
+  \vspace{-3pt}
+  \centering
+  \footnotesize
+  \renewcommand{\arraystretch}{1.08}
+  \begin{tabular}{@{}lrrrr@{}}
+  \toprule
+  \textbf{Table~3 Record Schedule} & \textbf{SqDH Calls} & \textbf{Baby Ops} & \textbf{$\log_2(\text{Ops})$} & \textbf{Est.\ / Live Wall Time} \\
+  \midrule
+  Live run on $k_{\mathrm{bench}}$ ($c = 0$, Stage~8 at 7.6\%) & $5{,}951$ & $530{,}947{,}036$ & $28.984$ & $165.62\text{ s}$ (live) \\
+  \rowcolor{RowAlt}
+  Uniform random key (expected mean, $\mathbb{E}[c] = 1$) & $6{,}282$ & $980{,}243{,}601$ & $29.869$ & $\approx 305.3\text{ s}$ \\
+  Worst-case baby range ($c = 0$) & $5{,}951$ & $1{,}960{,}487{,}203$ & $30.869$ & $\approx 610.5\text{ s}$ \\
+  \bottomrule
+  \end{tabular}
+  \vspace{-2pt}
+  \caption{Observed vs.\ uniform-key expected cost for the 9-stage Jacobi-quartic Maurer--Wolf schedule in the manuscript's Table~3.}
+  \label{tab:luck}
+  \vspace{-4pt}
+  \end{table}
+
+  \item \textbf{Noisy-Oracle CRT-Factored FFT Scope (\S5, p.~10).} The 0.22\,ms CRT-factored FFT decoding over subgroup sizes $(32, 149, 631)$ implicitly assumes separate noisy power oracles per prime-power subgroup (not merely noisy 1-bit leakage on $[k^{(n-1)/S}]G$). Moreover, matched-filter FFT requires $\tilde{O}(q)$ time and memory, confining its applicability strictly to small smooth subgroups such as $H_S$.
+  \item \textbf{Calibrated vs.\ Live GPU Figures (\S6.1, Table~1).} The 304.5--354.0 Msteps/s unassisted GLV-rho GPU rate is calibrated/extrapolated rather than measured via a live unassisted GPU kernel. Table~1 appropriately labels this ``cal.\ GPU''; keeping that distinction explicit in the abstract prevents confusion with the live Metal GPU Cheon runs.
+  \item \textbf{Minor Proof Precision Notes.}
+  \begin{itemize}
+    \item \textit{Theorem~1(2):} Eq.~(3) assumes an unbounded supply of bases ($K = \infty$); for finite $K$ one requires $K\beta \gg 1$ (comfortably satisfied for $K{=}162, \beta{=}0.05$, failure probability $\approx 10^{-14}$).
+    \item \textit{Theorem~6(3):} Asymptotic polynomial-time equivalence $(3)\Rightarrow(1)$ implicitly assumes the standard Maurer--Wolf conjecture that a $\operatorname{poly}(\log n)$-smooth auxiliary curve exists in the Hasse interval (concretely realized for \texttt{secp256k1}, open in general).
+    \item \textit{Theorem~5(1):} Over $\mathbb{F}_{p^6}$, Karatsuba gives $6\times 3 = 18\mathbf{M}$ as stated, though Toom-3 reaches $5\times 3 = 15\mathbf{M}$ (still decisively slower than $\mathbb{F}_p$).
+  \end{itemize}
+\end{enumerate}
+
+% ======================== SECTION 5 ========================
+\section{Framing, Editorial Polish \& Actionable Revision Checklist}
+
+\begin{itemize}
+  \item \textbf{Real-World Security Context:} Neither the 147.92-bit Cheon recovery nor the 5,951-query 256-bit Maurer--Wolf break impacts deployed \texttt{secp256k1} systems (Bitcoin/Ethereum), because both strictly require an auxiliary-input or SqDH oracle—and \S6.2 thoroughly confirms no unconditional SqDH oracle is plausible. While \S1 and \S7 frame this responsibly, softening headline wording in the Abstract (e.g., ``Live 256-Bit Oracle-Assisted Maurer--Wolf Recovery'' vs.\ ``We crack all 256 bits'') will prevent misquotation outside the cryptographic literature.
+  \item \textbf{Leftover Internal Draft Jargon:} Remove internal milestone references (\emph{``Phase 13's 24,315''}, \emph{``84/84 total in Phase 14 plus 63/63 in Phase 13''} on p.~8), code identifier \texttt{SMOOTH\_S} (p.~5), and define \emph{``prime curve C26''} before its first appearance in Figure~2(b) (p.~5).
+  \item \textbf{Artifact Availability (\S7):} Add a persistent public repository URL or Zenodo/IACR Artifact DOI for the companion Rust, Apple Metal, C++20, PARI/GP, and Python verification bundle.
+\end{itemize}
+
+\begin{callout}[Navy]{LightBg}
+  {\small\textbf{\color{Navy}Summary Revision Checklist for Authors}}
+  \begin{enumerate}[leftmargin=1.3em,itemsep=1pt,topsep=2pt,parsep=0pt]
+    \small
+    \item \textbf{[Required — M1]} Correct Abstract and Theorem~2(i): \emph{exactly one} of $M_\pm$ satisfies $16 \mid M$ (twist satisfies $4 \parallel M$).
+    \item \textbf{[Required — M2]} Fix Theorem~4(1), Eq.~(7), and p.~10 comparison from $\sqrt{p/n}$ to $\sqrt{n/p}$; correct the $n + O(1)$ slope-multiplicity claim to mean $n^2/p$; address off-diagonal Fourier cancellation and normalization conventions.
+    \item \textbf{[Required — M3]} Fix Algorithm~3 Line~6 so cycle escape is stateless (or scoped to \texttt{last\_Pmin}) to genuinely guarantee 100\% DP trail merging.
+    \item \textbf{[Recommended — m1--m3]} Reconcile $2^{107.07}$ vs.\ $2\sqrt{\pi q_{211}/2} = 2^{106.57}$ and $\sqrt{\pi q_{472}}$ in Proof of Prop.~1; clarify Theorem~1(3) base harvesting and the 14 extra SqDH calls for 1-point Cheon ($2^{64.4715}$); replace the $\Phi_2(x,0)$ argument in Theorem~5(2) with $2 \nmid n$ / odd conductor $v$.
+    \item \textbf{[Recommended — m4 \& \S4]} Add brief derivations of 1-shot $\mu_{64}$ Tonelli--Shanks (331 SqDH) and 7-SqDH/step Jacobi BSGS; clarify Stage~6's 347 SqDH; add uniform-key expected cost ($6{,}282$ SqDH / $2^{29.87}$ ops) alongside Table~3's live witness run; scrub internal ``Phase 13/14'' jargon and include an artifact URL.
+  \end{enumerate}
+\end{callout}
+
+\end{document}
